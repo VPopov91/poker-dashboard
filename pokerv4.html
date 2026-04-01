@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🃏 Poker Night Stats - Live</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #111827; color: white; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 20px; line-height: 1.5; }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { text-align: center; font-size: 2rem; margin-bottom: 8px; }
+    .subtitle { text-align: center; color: #9ca3af; margin-bottom: 20px; }
+    .loading { text-align: center; padding: 60px; color: #9ca3af; }
+    .spinner { display: inline-block; width: 40px; height: 40px; border: 4px solid #374151; border-top-color: #3b82f6; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 16px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error { text-align: center; padding: 40px; color: #ef4444; background: #1f2937; border-radius: 12px; }
+    .error a { color: #3b82f6; }
+
+    /* Split tabs (top level) */
+    .split-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    .split-tab { background: #1f2937; color: #9ca3af; border: 2px solid #374151; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: all 0.15s; }
+    .split-tab:hover { background: #374151; color: #d1d5db; border-color: #4b5563; }
+    .split-tab.active.winter  { background: #1e3a5f; color: #93c5fd; border-color: #3b82f6; }
+    .split-tab.active.spring  { background: #14532d; color: #86efac; border-color: #22c55e; }
+    .split-tab.active.summer  { background: #451a03; color: #fdba74; border-color: #f97316; }
+    .split-tab.active.autumn  { background: #431407; color: #fca5a5; border-color: #ef4444; }
+    .split-tab.active.overall { background: #312e81; color: #c4b5fd; border-color: #8b5cf6; }
+
+    /* Month sub-tabs */
+    .month-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; padding: 10px 12px; background: #161e2e; border-radius: 8px; border: 1px solid #1f2937; }
+    .month-tab { background: #374151; color: #9ca3af; border: none; padding: 5px 14px; border-radius: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 500; transition: all 0.15s; }
+    .month-tab:hover { background: #4b5563; color: #d1d5db; }
+    .month-tab.active { background: #3b82f6; color: white; }
+    .month-tabs-label { color: #6b7280; font-size: 0.75rem; font-weight: 600; display: flex; align-items: center; padding-right: 8px; border-right: 1px solid #374151; margin-right: 2px; white-space: nowrap; }
+
+    /* Stats grid */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 24px; padding-top: 10px; }
+    .stat-card { background: #1f2937; border-radius: 12px; padding: 16px; border-left: 4px solid; position: relative; }
+    .crown { position: absolute; top: -28px; left: 50%; transform: translateX(-50%); font-size: 32px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }
+    .crown.gold { animation: wobble 2s ease-in-out infinite; }
+    .crown.paper { transform: translateX(-50%) rotate(8deg); filter: grayscale(100%) brightness(0.8) sepia(30%); opacity: 0.85; }
+    @keyframes wobble { 0%, 100% { transform: translateX(-50%) rotate(-3deg); } 50% { transform: translateX(-50%) rotate(3deg); } }
+    .stat-card.green  { border-color: #22c55e; }
+    .stat-card.red    { border-color: #ef4444; }
+    .stat-card.yellow { border-color: #eab308; }
+    .stat-card.purple { border-color: #a855f7; }
+    .stat-card.orange { border-color: #f97316; }
+    .stat-card.cyan   { border-color: #06b6d4; }
+    .stat-card.blue   { border-color: #3b82f6; }
+    .stat-card.pink   { border-color: #ec4899; }
+    .stat-title { color: #9ca3af; font-size: 0.85rem; margin-bottom: 4px; }
+    .stat-value { font-size: 1.4rem; font-weight: bold; }
+    .stat-sub { color: #6b7280; font-size: 0.75rem; margin-top: 4px; }
+
+    /* Section */
+    .section { background: #1f2937; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    .section-title { font-size: 1.3rem; font-weight: bold; margin-bottom: 16px; }
+
+    /* Leaderboard */
+    .player-row { display: flex; justify-content: space-between; align-items: center; padding: 14px; background: #374151; border-radius: 8px; margin-bottom: 10px; }
+    .player-left { display: flex; align-items: center; gap: 14px; }
+    .rank { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    .rank.gold   { background: #eab308; color: #000; }
+    .rank.silver { background: #9ca3af; color: #000; }
+    .rank.bronze { background: #b45309; color: #fff; }
+    .rank.normal { background: #4b5563; }
+    .player-info .name { font-weight: 600; font-size: 1.05rem; }
+    .player-info .meta { color: #9ca3af; font-size: 0.8rem; margin-top: 2px; }
+    .player-total { font-size: 1.3rem; font-weight: bold; }
+    .positive { color: #22c55e; }
+    .negative { color: #ef4444; }
+    .empty-state { text-align: center; padding: 32px; color: #6b7280; font-size: 0.95rem; }
+    .empty-state .empty-icon { font-size: 2.5rem; margin-bottom: 10px; }
+
+    /* Bar chart */
+    .bar-container { margin-bottom: 12px; }
+    .bar-label { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 0.9rem; }
+    .bar-track { background: #374151; height: 24px; border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 4px; }
+    .bar-fill.pos { background: #22c55e; }
+    .bar-fill.neg { background: #ef4444; }
+
+    /* Journey table */
+    .journey-table-wrap { overflow-x: auto; margin: 0 -4px; }
+    .journey-table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 500px; }
+    .journey-table th { color: #6b7280; font-size: 0.7rem; font-weight: 500; padding: 6px 4px; text-align: center; white-space: nowrap; position: sticky; top: 0; background: #1f2937; }
+    .journey-table th:first-child { text-align: left; min-width: 90px; }
+    .journey-table th:last-child { text-align: right; }
+    .journey-table td { padding: 5px 4px; text-align: center; vertical-align: middle; }
+    .journey-table td:first-child { text-align: left; font-weight: 600; font-size: 0.9rem; white-space: nowrap; padding-right: 8px; }
+    .journey-table td:last-child { text-align: right; font-weight: bold; font-size: 0.95rem; padding-left: 8px; }
+    .journey-table tr { border-bottom: 1px solid #2d3748; }
+    .journey-table tbody tr:hover { background: rgba(55, 65, 81, 0.3); }
+    .session-dot { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; min-width: 40px; text-align: center; }
+    .session-dot.win  { background: #166534; color: #22c55e; }
+    .session-dot.loss { background: #7f1d1d; color: #ef4444; }
+    .session-dot.skip { background: transparent; color: #374151; }
+
+    .fun-fact { text-align: center; color: #6b7280; margin-top: 24px; font-size: 0.9rem; padding: 16px; background: #1f2937; border-radius: 12px; }
+    .refresh-btn { background: #3b82f6; color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; text-decoration: none; display: inline-block; }
+    .refresh-btn:hover { background: #2563eb; }
+    .last-updated { color: #6b7280; font-size: 0.8rem; }
+    .header-actions { display: flex; justify-content: center; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+
+    /* Filter label badge */
+    .filter-badge { display: inline-block; background: #374151; color: #9ca3af; font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; margin-left: 8px; vertical-align: middle; font-weight: 500; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🃏 Poker Night Stats</h1>
+    <p class="subtitle" id="subtitle">Loading data from Google Sheets...</p>
+    <div id="content">
+      <div class="loading">
+        <div class="spinner"></div>
+        <p>⏳ Fetching latest data...</p>
+        <p style="font-size: 0.8rem; color: #6b7280; margin-top: 8px;">Will retry automatically if needed</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRf_S1Jk9Db6K9WAjHp3-hwzX3DjDTGi1onjIl2WZz8HDvxeHlKvasW5DX0cmqtI3pFORhVmcF0p65D/pub?gid=0&single=true&output=csv';
+    const SHEET_EDIT_URL = 'https://docs.google.com/spreadsheets/d/1gnhw5DuQkW9V-Ug_a7I577GxlJIx-qMNXy_PQI78k54/edit';
+
+    let rawProcessedData = null;
+
+    const MONTH_ABBREVS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+    const MONTH_LABELS  = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+    const SPLITS = {
+      winter: { label: 'Winter', months: ['Jan','Feb','Mar'], icon: '❄️' },
+      spring: { label: 'Spring', months: ['Apr','May','Jun'], icon: '🌸' },
+      summer: { label: 'Summer', months: ['Jul','Aug','Sep'], icon: '☀️' },
+      autumn: { label: 'Autumn', months: ['Oct','Nov','Dec'], icon: '🍂' }
+    };
+
+    // Current filter state — default: Spring split, all spring months
+    let currentFilter = { split: 'spring', month: null };
+
+    // ─── Helpers ─────────────────────────────────────────────────────────────
+
+    function getSessionMonth(sessionName) {
+      const lower = sessionName.toLowerCase().trim();
+      for (let i = 0; i < MONTH_ABBREVS.length; i++) {
+        if (lower.includes(MONTH_ABBREVS[i])) return MONTH_LABELS[i];
+      }
+      return null;
+    }
+
+    /** Returns array of month labels to include, or null for everything. */
+    function getActiveMonths() {
+      if (currentFilter.split === 'overall') return null;
+      if (currentFilter.month) return [currentFilter.month];
+      return SPLITS[currentFilter.split].months;
+    }
+
+    /** Human-readable label for current filter (used in badge). */
+    function getFilterLabel() {
+      if (currentFilter.split === 'overall') return 'Overall';
+      if (currentFilter.month) return currentFilter.month;
+      return SPLITS[currentFilter.split].label + ' split';
+    }
+
+    // ─── Data processing ─────────────────────────────────────────────────────
+
+    async function fetchData() {
+      const maxRetries = 3;
+      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 10000);
+          const response = await fetch(CSV_URL, { signal: controller.signal, cache: 'no-store' });
+          clearTimeout(timeout);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const csv = await response.text();
+          if (csv.length < 10 || csv.includes('<!DOCTYPE')) throw new Error('Invalid response');
+          return parseCSV(csv);
+        } catch (error) {
+          console.warn(`Attempt ${attempt} failed:`, error.message);
+          if (attempt < maxRetries) await new Promise(r => setTimeout(r, 1000));
+        }
+      }
+      return null;
+    }
+
+    function parseCSV(csv) {
+      return csv.split('\n').map(line => {
+        const result = [];
+        let current = '', inQuotes = false;
+        for (let char of line) {
+          if (char === '"') inQuotes = !inQuotes;
+          else if (char === ',' && !inQuotes) { result.push(current.trim()); current = ''; }
+          else current += char;
+        }
+        result.push(current.trim());
+        return result;
+      });
+    }
+
+    function processData(rows) {
+      const headers = rows[0];
+      const sessionCols = [];
+      let totalColIdx = -1;
+
+      for (let i = 1; i < headers.length; i++) {
+        const h = headers[i].toLowerCase().trim();
+        if (h === 'total' || h === 'тотал') { totalColIdx = i; break; }
+      }
+
+      for (let i = 1; i < headers.length; i++) {
+        if (i === totalColIdx) continue;
+        let hasData = false;
+        for (let r = 1; r < rows.length; r++) {
+          if (rows[r] && rows[r][i]) {
+            if (!isNaN(parseFloat(rows[r][i].replace(',', '.')))) { hasData = true; break; }
+          }
+        }
+        if (hasData) {
+          let name = headers[i] || `Session ${sessionCols.length + 1}`;
+          if (name.includes('/') || name.includes('-')) name = name.split(' ')[0];
+          sessionCols.push({ idx: i, name });
+        }
+      }
+
+      const monthsFound = new Map();
+      sessionCols.forEach((sc, i) => {
+        const month = getSessionMonth(sc.name);
+        if (month && !monthsFound.has(month)) monthsFound.set(month, i);
+      });
+      const availableMonths = [...monthsFound.entries()].sort((a, b) => a[1] - b[1]).map(e => e[0]);
+
+      const players = [];
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (!row || !row[0] || row[0].trim() === '') continue;
+        const name = row[0].trim();
+        const results = [];
+        let total = 0;
+        for (const sc of sessionCols) {
+          const val = row[sc.idx] ? parseFloat(row[sc.idx].replace(',', '.')) : NaN;
+          if (!isNaN(val)) { results.push({ value: val, played: true, session: sc.name }); total += val; }
+          else results.push({ value: 0, played: false, session: sc.name });
+        }
+        const sheetTotal = totalColIdx >= 0 && row[totalColIdx] ? parseFloat(row[totalColIdx].replace(',', '.')) : NaN;
+        const finalTotal = !isNaN(sheetTotal) ? sheetTotal : total;
+
+        if (results.some(r => r.played)) {
+          const playedVals = results.filter(r => r.played).map(r => r.value);
+          const gamesPlayed = playedVals.length;
+          const wins = playedVals.filter(v => v > 0).length;
+          const avg = playedVals.reduce((a, b) => a + b, 0) / gamesPlayed;
+          const best = Math.max(...playedVals);
+          const worst = Math.min(...playedVals);
+          let volatility = 0;
+          if (gamesPlayed > 1) {
+            const variance = playedVals.reduce((s, v) => s + Math.pow(v - avg, 2), 0) / gamesPlayed;
+            volatility = Math.sqrt(variance);
+          }
+          let cumulative = 0;
+          const journey = results.map(r => {
+            if (r.played) { cumulative += r.value; return { value: r.value, cumulative, played: true, session: r.session }; }
+            return { value: 0, cumulative, played: false, session: r.session };
+          });
+          players.push({ name, total: finalTotal, calculatedTotal: total, gamesPlayed, wins, winRate: Math.round(wins/gamesPlayed*100), avg: Math.round(avg*10)/10, best, worst, volatility: Math.round(volatility*10)/10, journey, results });
+        }
+      }
+
+      players.sort((a, b) => b.total - a.total);
+      const allResults = players.flatMap(p => p.results.filter(r => r.played).map(r => ({ player: p.name, value: r.value })));
+      const bestSingle  = allResults.reduce((a, b) => a.value > b.value ? a : b, { value: -Infinity, player: '—' });
+      const worstSingle = allResults.reduce((a, b) => a.value < b.value ? a : b, { value:  Infinity, player: '—' });
+
+      return {
+        players,
+        sessions: sessionCols.map(s => s.name),
+        sessionCols,
+        availableMonths,
+        bestSingle,
+        worstSingle
+      };
+    }
+
+    /**
+     * Given the full processed data and a list of months to include (null = all),
+     * compute filtered stats for leaderboard + title cards.
+     */
+    function filterStats(data, monthsToInclude) {
+      const filteredPlayers = data.players.map(p => {
+        const relevant = monthsToInclude
+          ? p.results.filter(r => r.played && monthsToInclude.includes(getSessionMonth(r.session)))
+          : p.results.filter(r => r.played);
+        if (relevant.length === 0) return null;
+        const values = relevant.map(r => r.value);
+        const total  = values.reduce((a, b) => a + b, 0);
+        const gamesPlayed = values.length;
+        const wins = values.filter(v => v > 0).length;
+        const avg  = total / gamesPlayed;
+        const best  = Math.max(...values);
+        const worst = Math.min(...values);
+        let volatility = 0;
+        if (gamesPlayed > 1) {
+          const variance = values.reduce((s, v) => s + Math.pow(v - avg, 2), 0) / gamesPlayed;
+          volatility = Math.sqrt(variance);
+        }
+        return { name: p.name, total: Math.round(total*10)/10, gamesPlayed, wins, winRate: Math.round(wins/gamesPlayed*100), avg: Math.round(avg*10)/10, best, worst, volatility: Math.round(volatility*10)/10 };
+      }).filter(Boolean);
+
+      filteredPlayers.sort((a, b) => b.total - a.total);
+
+      const allResults = data.players.flatMap(p => {
+        const r = monthsToInclude
+          ? p.results.filter(r => r.played && monthsToInclude.includes(getSessionMonth(r.session)))
+          : p.results.filter(r => r.played);
+        return r.map(r => ({ player: p.name, value: r.value }));
+      });
+
+      const bestSingle  = allResults.length ? allResults.reduce((a,b) => a.value > b.value ? a : b) : null;
+      const worstSingle = allResults.length ? allResults.reduce((a,b) => a.value < b.value ? a : b) : null;
+      const volatilePlayers = filteredPlayers.filter(p => p.gamesPlayed >= 2);
+      const mostVolatile  = volatilePlayers.length ? volatilePlayers.reduce((a,b) => a.volatility > b.volatility ? a : b) : null;
+      const mostConsistent= volatilePlayers.length ? volatilePlayers.reduce((a,b) => a.volatility < b.volatility ? a : b) : null;
+      const regulars = filteredPlayers.filter(p => p.gamesPlayed >= 3);
+      const bestRegular = regulars.length ? regulars.reduce((a,b) => a.avg > b.avg ? a : b) : null;
+
+      // Comeback king — from full player journey but scoped to this period
+      let comebackKing = null, biggestComeback = 0;
+      for (const p of data.players) {
+        const relevant = monthsToInclude
+          ? p.results.filter(r => monthsToInclude.includes(getSessionMonth(r.session)))
+          : p.results;
+        let cum = 0;
+        const cumVals = relevant.filter(r => r.played).map(r => { cum += r.value; return cum; });
+        if (cumVals.length > 1) {
+          const minPt = Math.min(...cumVals);
+          const finalPt = cumVals[cumVals.length - 1];
+          const comeback = finalPt - minPt;
+          if (minPt < 0 && comeback > biggestComeback) {
+            biggestComeback = comeback; comebackKing = { player: p.name, from: minPt, to: finalPt };
+          }
+        }
+      }
+
+      return { players: filteredPlayers, bestSingle, worstSingle, mostVolatile, mostConsistent, bestRegular, comebackKing };
+    }
+
+    // ─── Render helpers ───────────────────────────────────────────────────────
+
+    function renderLeaderboard(players) {
+      if (!players.length) return `
+        <div class="empty-state">
+          <div class="empty-icon">🗓️</div>
+          <div>No sessions recorded yet for this period.</div>
+          <div style="font-size:0.8rem; margin-top:6px; color:#4b5563;">Check back after the next game night!</div>
+        </div>`;
+      return players.map((p, i) => `
+        <div class="player-row">
+          <div class="player-left">
+            <div class="rank ${i===0?'gold':i===1?'silver':i===2?'bronze':'normal'}">${i+1}</div>
+            <div class="player-info">
+              <div class="name">${p.name}</div>
+              <div class="meta">${p.gamesPlayed} game${p.gamesPlayed!==1?'s':''} • ${p.winRate}% wins • Avg ${p.avg>0?'+':''}${p.avg}</div>
+            </div>
+          </div>
+          <div class="player-total ${p.total>=0?'positive':'negative'}">${p.total>0?'+':''}${p.total}</div>
+        </div>`).join('');
+    }
+
+    function renderStatsCards(stats) {
+      const { players, bestSingle, worstSingle, mostVolatile, mostConsistent, bestRegular, comebackKing } = stats;
+      if (!players.length) return `
+        <div style="grid-column: 1/-1; text-align:center; padding:24px; background:#1f2937; border-radius:12px; color:#6b7280;">
+          No data available for this period yet.
+        </div>`;
+      const biggestWinner = players[0];
+      const biggestLoser  = players[players.length - 1];
+      return `
+        <div class="stat-card green" style="margin-top:30px;">
+          <div class="crown gold">👑</div>
+          <div class="stat-title">🏆 Biggest Winner</div>
+          <div class="stat-value">${biggestWinner.name}</div>
+          <div class="stat-sub">${biggestWinner.total>0?'+':''}${biggestWinner.total} (${biggestWinner.gamesPlayed} games)</div>
+        </div>
+        <div class="stat-card red" style="margin-top:30px;">
+          <div class="crown paper">👑</div>
+          <div class="stat-title">📉 Biggest Loser</div>
+          <div class="stat-value">${biggestLoser.name}</div>
+          <div class="stat-sub">${biggestLoser.total} (${biggestLoser.gamesPlayed} games)</div>
+        </div>
+        ${bestSingle ? `
+        <div class="stat-card yellow">
+          <div class="stat-title">🎰 Best Single Night</div>
+          <div class="stat-value">${bestSingle.player} +${bestSingle.value}</div>
+          <div class="stat-sub">Single session record</div>
+        </div>` : ''}
+        ${worstSingle ? `
+        <div class="stat-card purple">
+          <div class="stat-title">💀 Worst Single Night</div>
+          <div class="stat-value">${worstSingle.player} ${worstSingle.value}</div>
+          <div class="stat-sub">Single session record</div>
+        </div>` : ''}
+        ${mostVolatile ? `
+        <div class="stat-card orange">
+          <div class="stat-title">🎢 Most Volatile</div>
+          <div class="stat-value">${mostVolatile.name}</div>
+          <div class="stat-sub">σ = ${mostVolatile.volatility}</div>
+        </div>` : ''}
+        ${mostConsistent ? `
+        <div class="stat-card cyan">
+          <div class="stat-title">🧘 Most Consistent</div>
+          <div class="stat-value">${mostConsistent.name}</div>
+          <div class="stat-sub">σ = ${mostConsistent.volatility}</div>
+        </div>` : ''}
+        ${bestRegular ? `
+        <div class="stat-card blue">
+          <div class="stat-title">📈 Best Regular</div>
+          <div class="stat-value">${bestRegular.name}</div>
+          <div class="stat-sub">${bestRegular.avg>0?'+':''}${bestRegular.avg}/game</div>
+        </div>` : ''}
+        ${comebackKing ? `
+        <div class="stat-card pink">
+          <div class="stat-title">🔄 Comeback King</div>
+          <div class="stat-value">${comebackKing.player}</div>
+          <div class="stat-sub">${comebackKing.from} → ${comebackKing.to>0?'+':''}${comebackKing.to}</div>
+        </div>` : ''}`;
+    }
+
+    function renderBarChart(players) {
+      if (!players.length) return '<p style="color:#6b7280;text-align:center;padding:20px;">No data for this period.</p>';
+      const maxAbs = Math.max(...players.map(p => Math.abs(p.total)), 1);
+      return players.map(p => `
+        <div class="bar-container">
+          <div class="bar-label">
+            <span>${p.name}</span>
+            <span class="${p.total>=0?'positive':'negative'}">${p.total>0?'+':''}${p.total}</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill ${p.total>=0?'pos':'neg'}" style="width:${Math.abs(p.total)/maxAbs*100}%"></div>
+          </div>
+        </div>`).join('');
+    }
+
+    function renderMonthSubtabs(split) {
+      if (split === 'overall') return '';
+      const s = SPLITS[split];
+      return `
+        <div class="month-tabs">
+          <span class="month-tabs-label">${s.icon} ${s.label}</span>
+          <button class="month-tab ${!currentFilter.month ? 'active' : ''}" onclick="selectMonth(null)">All ${s.label}</button>
+          ${s.months.map(m => `<button class="month-tab ${currentFilter.month === m ? 'active' : ''}" onclick="selectMonth('${m}')">${m}</button>`).join('')}
+        </div>`;
+    }
+
+    // ─── Interactivity ────────────────────────────────────────────────────────
+
+    function selectSplit(split) {
+      currentFilter = { split, month: null };
+      // Update split tab classes
+      document.querySelectorAll('.split-tab').forEach(t => {
+        const isActive = t.dataset.split === split;
+        t.className = 'split-tab' + (isActive ? ' active ' + split : '');
+      });
+      // Re-render month subtabs
+      document.getElementById('month-subtabs').innerHTML = renderMonthSubtabs(split);
+      // Refresh dynamic sections
+      refreshDynamic();
+    }
+
+    function selectMonth(month) {
+      currentFilter.month = month;
+      // Update month tab classes
+      document.querySelectorAll('.month-tab').forEach(t => {
+        t.classList.toggle('active', t.textContent.trim() === (month || `All ${SPLITS[currentFilter.split].label}`));
+      });
+      refreshDynamic();
+    }
+
+    function refreshDynamic() {
+      const months = getActiveMonths();
+      const stats = filterStats(rawProcessedData, months);
+      const label = getFilterLabel();
+      document.getElementById('leaderboard-rows').innerHTML = renderLeaderboard(stats.players);
+      document.getElementById('stats-cards').innerHTML = renderStatsCards(stats);
+      document.getElementById('bar-section-inner').innerHTML = renderBarChart(stats.players);
+      document.getElementById('leaderboard-title').innerHTML = `🏅 Leaderboard <span class="filter-badge">${label}</span>`;
+      document.getElementById('bar-title').innerHTML = `💰 Total Winnings <span class="filter-badge">${label}</span>`;
+      document.getElementById('stats-label').innerHTML = `📊 Highlights <span class="filter-badge">${label}</span>`;
+    }
+
+    // ─── Main render ─────────────────────────────────────────────────────────
+
+    function renderDashboard(data) {
+      const { players, sessions } = data;
+      const totalExchanged = Math.round(
+        data.players.flatMap(p => p.results.filter(r => r.played).map(r => Math.abs(r.value)))
+          .reduce((a, b) => a + b, 0)
+      );
+
+      document.getElementById('subtitle').innerHTML = `
+        ${sessions.length} sessions • ${players.length} players • ${totalExchanged.toLocaleString()} total exchanged
+        <div class="header-actions">
+          <button class="refresh-btn" onclick="location.reload()">🔄 Refresh</button>
+          <a href="${SHEET_EDIT_URL}" target="_blank" class="refresh-btn" style="text-decoration:none;">📝 Edit Sheet</a>
+        </div>
+        <span class="last-updated">Updated: ${new Date().toLocaleString()}</span>`;
+
+      // Initial filter: Spring split, all months
+      currentFilter = { split: 'spring', month: null };
+      const months = getActiveMonths();
+      const stats = filterStats(data, months);
+
+      const splitTabsHtml = `
+        <div class="split-tabs" style="margin-bottom:6px;">
+          <button class="split-tab overall" data-split="overall" onclick="selectSplit('overall')">📊 Overall</button>
+          ${Object.entries(SPLITS).map(([key, s]) => `
+            <button class="split-tab ${key === 'spring' ? 'active spring' : key}" data-split="${key}" onclick="selectSplit('${key}')">${s.icon} ${s.label}</button>
+          `).join('')}
+        </div>`;
+
+      const monthSubtabsHtml = renderMonthSubtabs('spring');
+
+      // Journey table (always shows all sessions)
+      const journeyPlayers = players.filter(p => p.gamesPlayed >= 2);
+      const journeyHtml = `
+        <div class="section">
+          <div class="section-title">📈 Session by Session Journey <span class="filter-badge" style="font-size:0.7rem;">All sessions</span></div>
+          <div class="journey-table-wrap">
+            <table class="journey-table">
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  ${sessions.map(s => `<th>${s}</th>`).join('')}
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${journeyPlayers.map(p => `
+                  <tr>
+                    <td>${p.name}</td>
+                    ${p.results.map(r => `
+                      <td><span class="session-dot ${r.played ? (r.value >= 0 ? 'win' : 'loss') : 'skip'}">${r.played ? (r.value > 0 ? '+' : '') + r.value : '—'}</span></td>
+                    `).join('')}
+                    <td class="${p.total >= 0 ? 'positive' : 'negative'}">${p.total > 0 ? '+' : ''}${p.total}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+
+      const overallBestSingle  = data.bestSingle;
+      const overallWorstSingle = data.worstSingle;
+      const funFact = overallBestSingle && overallWorstSingle
+        ? (overallBestSingle.player === overallWorstSingle.player
+            ? `Fun fact: ${overallBestSingle.player} holds both the best (+${overallBestSingle.value}) AND worst (${overallWorstSingle.value}) single session records!`
+            : `Best swing: ${overallBestSingle.player} won +${overallBestSingle.value} in one night, while ${overallWorstSingle.player} lost ${overallWorstSingle.value}`)
+        : '';
+
+      document.getElementById('content').innerHTML = `
+        ${splitTabsHtml}
+        <div id="month-subtabs">${monthSubtabsHtml}</div>
+
+        <!-- LEADERBOARD — first section -->
+        <div class="section">
+          <div class="section-title" id="leaderboard-title">🏅 Leaderboard <span class="filter-badge">Spring split</span></div>
+          <div id="leaderboard-rows">${renderLeaderboard(stats.players)}</div>
+        </div>
+
+        <!-- STATS CARDS — reactive -->
+        <div style="background:#1f2937; border-radius:12px; padding:20px; margin-bottom:20px;">
+          <div class="section-title" id="stats-label">📊 Highlights <span class="filter-badge">Spring split</span></div>
+          <div class="stats-grid" id="stats-cards" style="margin-bottom:0; padding-top:0;">
+            ${renderStatsCards(stats)}
+          </div>
+        </div>
+
+        <!-- BAR CHART — reactive -->
+        <div class="section" id="bar-section">
+          <div class="section-title" id="bar-title">💰 Total Winnings <span class="filter-badge">Spring split</span></div>
+          <div id="bar-section-inner">${renderBarChart(stats.players)}</div>
+        </div>
+
+        <!-- JOURNEY TABLE — static, shows all sessions -->
+        ${journeyHtml}
+
+        ${funFact ? `<div class="fun-fact">🎲 ${funFact}</div>` : ''}`;
+    }
+
+    function showError() {
+      document.getElementById('content').innerHTML = `
+        <div class="error">
+          <h2>⚠️ Could not load data</h2>
+          <p style="margin:16px 0;color:#9ca3af;">Google Sheets didn't respond after 3 attempts.<br>This is usually temporary — try again!</p>
+          <button class="refresh-btn" onclick="location.reload()" style="font-size:1rem;padding:12px 24px;">🔄 Try Again</button>
+          <p style="margin-top:16px;font-size:0.8rem;color:#6b7280;">
+            If this keeps happening, check that the sheet is still<br>
+            <a href="${SHEET_EDIT_URL}" target="_blank">published to the web</a>
+          </p>
+        </div>`;
+    }
+
+    async function init() {
+      const rows = await fetchData();
+      if (!rows || rows.length < 2) { showError(); return; }
+      try {
+        const data = processData(rows);
+        if (!data.players.length) { showError(); return; }
+        rawProcessedData = data;
+        renderDashboard(data);
+      } catch (e) {
+        console.error('Process error:', e);
+        showError();
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
